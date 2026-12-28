@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Activity, ArrowUpRight, Download, RefreshCw } from 'lucide-react';
+import { measuredEvidence } from '@/lib/market-lab/evidence';
 import { suggestedStudy } from '@/lib/market-lab/question';
 import { Ask } from '../market-lab/Ask';
 import { duration, groups, highImpact, horizons, hourly, markets, recovery, sectors, study, type Group, type History, type Market, type Pair, type Selection, type Study } from '@/lib/market-lab/study';
@@ -75,7 +76,8 @@ function Results({result,archive,initialQuestion,onRun}:{result:Study;archive:Ar
   const prompt={
     symbol:s.market,scored:trials.length,source:'Historical reconstruction, exploratory comparisons',
     from:result.from?iso(result.from):null,through:result.until?iso(result.until):null,
-    horizon:h,signal:labels[s.group],sector:s.sector,region:s.region??'All',reports:reports.length,matchedPairs:stats,
+    horizon:h,signal:labels[s.group],sector:s.sector,region:s.region??'All',reports:reports.length,matchedPairs:pairs.length,
+    measuredResults:measuredEvidence(result),
     comparison:'Start at the first close after reporting. Subtract an earlier matched weekday return with no selected reports at its start. Percentage points. Interval is approximate 95%, clustered by event month.',
     models,paperCostBps:s.cost,modelGainInMae:gain,modelNote:'Positive gain means lower mean absolute error. Non-overlapping test windows. Simulated long or cash only, round trip costs.',
     examples:pairs.slice(-3).map(p=>({start:iso(p.t),type:p.item.subtype,sector:p.item.sector,returnPct:p.actual,controlPct:p.control})),
@@ -133,7 +135,7 @@ function Results({result,archive,initialQuestion,onRun}:{result:Study;archive:Ar
         </section>
       </div>
       <div className="lab-stack">
-        <Ask summary={prompt} initialQuestion={initialQuestion} suggest={question=>{
+        <Ask summary={prompt} magnitude={stats?.absoluteDifference} initialQuestion={initialQuestion} suggest={question=>{
           const next=suggestedStudy(question,s);
           return next ? <div className="research-note">
             <p>Run a different study before asking OpenAI?</p>

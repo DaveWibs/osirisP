@@ -1,17 +1,21 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { includeMagnitude } from '@/lib/market-lab/evidence';
 import { ArrowUpRight, Send } from 'lucide-react';
 
-export function Ask({ summary, initialQuestion='', suggest }: { summary: {symbol:string;scored:number}; initialQuestion?:string; suggest?:(question:string)=>ReactNode }) {
+export function Ask({ summary, magnitude, initialQuestion='', suggest }: { summary: {symbol:string;scored:number;measuredResults?:string}; magnitude?:number; initialQuestion?:string; suggest?:(question:string)=>ReactNode }) {
   const [question, setQuestion] = useState(initialQuestion);
   const [answer, setAnswer] = useState('');
   const [sending, setSending] = useState(false);
   async function ask() {
     setSending(true);
+    setAnswer('');
+    const snapshot=magnitude!=null && includeMagnitude(question)
+      ? {...summary,changeInMeanAbsoluteMovePP:magnitude} : summary;
     try {
       const response = await fetch('/api/v1/markets/ask', {method:'POST',
-        headers:{'content-type':'application/json','x-osiris-lab':'1'},body:JSON.stringify({question,summary})});
+        headers:{'content-type':'application/json','x-osiris-lab':'1'},body:JSON.stringify({question,summary:snapshot})});
       const data = await response.json();
       setAnswer(data.answer ?? data.error);
     } catch { setAnswer('Could not reach Ask OSIRIS. Please try again.'); }
@@ -28,6 +32,9 @@ export function Ask({ summary, initialQuestion='', suggest }: { summary: {symbol
       {suggest?.(question)}
       <button className="accent" disabled={sending || !question.trim()}><Send size={15}/>{sending?'Asking…':'Ask about this run'}</button>
     </form>
+    {summary.measuredResults && (sending||answer) && <div className="research-note">
+      <b>Measured by OSIRIS</b><p className="reply">{summary.measuredResults}</p>
+    </div>}
     <p aria-live="polite" className="reply">{answer}</p>
   </section>;
 }

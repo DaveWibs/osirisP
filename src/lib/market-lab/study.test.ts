@@ -1,4 +1,5 @@
 import {expect,describe,it} from 'vitest';
+import {includeMagnitude,measuredEvidence} from './evidence';
 import {suggestedStudy} from './question';
 import {boosted,compare,frames,hour,replay,score,study,summarize,type Frame,type History,type Selection} from './study';
 
@@ -18,6 +19,15 @@ describe('research time alignment',()=>{
     expect(suggestedStudy('Bitcoin vs ETH',opt)).toBeNull();
     expect(suggestedStudy('ETH 7 days after outages',opt)).toMatchObject({market:'ETH-USD',group:'outage',horizon:168});
     expect(suggestedStudy('Nasdaq 5 sessions',opt)).toMatchObject({market:'NASDAQCOM',horizon:5});
+  });
+  it('keeps signed return differences distinct from changes in movement size',()=>{
+    const stats={event:.105,control:-.056,mean:.161,absoluteDifference:.026,n:673,months:36,median:.103,interval:[.037,.285]};
+    const text=measuredEvidence({selection:opt,stats,models:[],trials:[]});
+    expect(text).toContain('Mean return difference +0.161 pp');
+    expect(text).toContain('+0.037 pp to +0.285 pp');
+    expect(text).not.toContain('0.026');
+    expect(includeMagnitude('How did Bitcoin move after reports?')).toBe(false);
+    expect(includeMagnitude('What changed in the size of the moves?')).toBe(true);
   });
   it('waits until after the post and deduplicates exact headlines',()=>{
     const f=frames(inputs(),opt);
