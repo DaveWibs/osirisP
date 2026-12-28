@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Activity, Database, Wifi, Play, Network, Crosshair } from 'lucide-react';
 import IntelFeed from '@/components/IntelFeed';
@@ -866,6 +867,7 @@ export default function Dashboard() {
           </div>
         </div>
 
+        <Link href="/research" className="pointer-events-auto w-fit bg-black/80 px-3 py-2 text-xs text-[#ede0b9] hover:underline">Market research ↗</Link>
         {/* Scale Bar */}
         {!isMobile && (
           <div className="pl-0.5">

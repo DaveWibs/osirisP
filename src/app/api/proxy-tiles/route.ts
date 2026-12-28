@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { basemapResponse, cartoStyle } from '@/lib/maps/basemap';
+
 export async function GET(request: NextRequest) {
   const url = request.nextUrl.searchParams.get('url');
 
@@ -14,6 +16,8 @@ export async function GET(request: NextRequest) {
     if (host !== 'cartocdn.com' && !host.endsWith('.cartocdn.com')) {
       return NextResponse.json({ error: 'Forbidden domain' }, { status: 403 });
     }
+
+    if (targetUrl.href === cartoStyle) return basemapResponse();
 
     const response = await fetch(targetUrl.toString(), {
       headers: {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback, memo } from 'react';
 import maplibregl from 'maplibre-gl';
+import { cartoStyle, mapResourceUrl } from '@/lib/maps/basemap';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 interface OsirisMapProps {
@@ -46,6 +47,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const [styleUnavailable, setStyleUnavailable] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const prevStyleRef = useRef(mapStyle);
 
@@ -137,25 +139,26 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!containerRef.current || mapRef.current) return;
     
     // Select basemap style
-    const styleUrl = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+    const styleUrl = cartoStyle;
 
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: styleUrl,
       center: [25.48, 42.70], zoom: 6.5, minZoom: 1.5, maxZoom: 18,
-      attributionControl: false,
+      attributionControl: { compact: true },
       maxPitch: 85,
       transformRequest: (url: string) => {
-        // Route all CARTO CDN requests through the internal Next.js proxy API
-        if (url.includes('cartocdn.com')) {
-          const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-          return { url: `${baseUrl}/api/proxy-tiles?url=${encodeURIComponent(url)}` };
-        }
-        return { url };
+        return { url: mapResourceUrl(url, window.location.origin) };
       },
     });
 
+    const styleFailure = () => {
+      if (!map.getStyle()?.layers?.length) setStyleUnavailable(true);
+    };
+    map.on('error', styleFailure);
     map.on('load', () => {
+      map.off('error', styleFailure);
+      setStyleUnavailable(false);
       mapRef.current = map;
       
       // Theme colors
@@ -1740,7 +1743,12 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     }
   }, [mapReady, mapStyle]);
 
-  return <div ref={containerRef} className="absolute inset-0 w-full h-full" />;
+  return <>
+    <div ref={containerRef} className="absolute inset-0 w-full h-full" />
+    {styleUnavailable && <div role="alert" className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/90 text-white p-4">
+      Map background unavailable. <button className="underline" onClick={()=>window.location.reload()}>Retry</button>
+    </div>}
+  </>;
 }
 
 export default memo(OsirisMap);

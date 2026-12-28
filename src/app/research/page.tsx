@@ -187,7 +187,7 @@ export default function Research() {
   const result=useMemo(()=>data ? study(data,s):null,[s,data]);
   function reset(){setData(null);setError('');reload(i=>i+1);}
   return <main className="lab study"><div className="lab-wrap">
-    <nav className="lab-row"><Link href="/market-lab"><Activity size={20}/> OSIRIS　/　Market lab</Link><Link href="/worldstate">World-State <ArrowUpRight size={15}/></Link></nav>
+    <nav className="lab-row"><Link href="/"><Activity size={20}/> OSIRIS　/　Map</Link><Link href="/market-lab">Market lab</Link><Link href="/worldstate">World-State <ArrowUpRight size={15}/></Link></nav>
     <div className="lab-row lab-title"><div><h1>Event research</h1><p>Compare market moves after public reports and test whether the signal improves forecasts.</p></div>
       <button onClick={reset}><RefreshCw size={15}/>Refresh archive</button></div>
     <div className="lab-actions study-controls">

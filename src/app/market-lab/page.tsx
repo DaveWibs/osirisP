@@ -88,7 +88,7 @@ export default function MarketLab() {
   const diff = model && priceOnly ? priceOnly.mae - model.mae : null;
   function reset() {setSnapshot(null);setStorage(null);setError('');setImported(false);refresh(n=>n+1);}
   return <main className="lab"><div className="lab-wrap">
-    <nav className="lab-row"><Link href="/worldstate"><Activity size={20}/> OSIRIS　/　World-State</Link><Link href="/research" className="aqua">Historical research &amp; cyber reports <ArrowUpRight size={15}/></Link>
+    <nav className="lab-row"><Link href="/"><Activity size={20}/> OSIRIS　/　Map</Link><Link href="/worldstate">World-State</Link><Link href="/research" className="aqua">Historical research &amp; cyber reports <ArrowUpRight size={15}/></Link>
       <small>{imported?'Imported snapshot':loadedAt?'Last read '+date(loadedAt)+' UTC':'Connecting to World-State'}</small></nav>
     <div className="lab-row lab-title"><div><h1>Market lab</h1><p>Can world events improve a one-hour price forecast?</p></div>
       <div className="lab-actions">
