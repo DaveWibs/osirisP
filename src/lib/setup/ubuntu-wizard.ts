@@ -203,8 +203,8 @@ export function resolveSetupPaths(dataRoot: string, archiveContainerPath = DEFAU
   const root = normaliseAbsolutePath(dataRoot, 'dataRoot');
   return {
     dataRoot: root,
-    dbHostPath: path.join(root, 'postgres'),
-    archiveHostPath: path.join(root, 'archive'),
+    dbHostPath: path.posix.join(root, 'postgres'),
+    archiveHostPath: path.posix.join(root, 'archive'),
     archiveContainerPath,
   };
 }
@@ -673,13 +673,13 @@ function validateSetupInput(input: UbuntuSetupInput): void {
 
 function normaliseAbsolutePath(value: string, field: string): string {
   const trimmed = readRequiredText(value, field).replace(/\/+$/, '') || '/';
-  if (!path.isAbsolute(trimmed)) {
+  if (!path.posix.isAbsolute(trimmed)) {
     throw new UbuntuSetupError(`${field} must be an absolute path`);
   }
   if (trimmed === '/') {
     throw new UbuntuSetupError(`${field} cannot be /`);
   }
-  return path.resolve(trimmed);
+  return path.posix.resolve(trimmed);
 }
 
 function normaliseDevicePath(value: string): string {

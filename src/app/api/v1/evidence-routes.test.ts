@@ -745,11 +745,11 @@ describe('World-State evidence API routes', () => {
   it('returns readiness summary for runtime bring-up', async () => {
     mocks.getReadiness.mockResolvedValue({
       status: 'ready',
-      checks: [{ id: 'migrations', label: 'Database migrations', status: 'ready', detail: '27/27 migrations applied.' }],
+      checks: [{ id: 'migrations', label: 'Database migrations', status: 'ready', detail: '30/30 migrations applied.' }],
       summary: {
-        expectedMigrations: 27,
-        migrationsApplied: 27,
-        latestMigration: '0027_source_discovery_candidates',
+        expectedMigrations: 30,
+        migrationsApplied: 30,
+        latestMigration: '0030_lab_history',
         sources: 24,
         activeSources: 24,
         runs: 10,
@@ -767,8 +767,8 @@ describe('World-State evidence API routes', () => {
     await expect(response.json()).resolves.toMatchObject({
       status: 'ready',
       summary: {
-        migrationsApplied: 27,
-        latestMigration: '0027_source_discovery_candidates',
+        migrationsApplied: 30,
+        latestMigration: '0030_lab_history',
       },
     });
   });

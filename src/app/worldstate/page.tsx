@@ -762,7 +762,7 @@ export default function WorldStatePage() {
       <div style={{ maxWidth: 1440, margin: '0 auto', display: 'grid', gap: 16 }}>
         <header className="glass-panel osiris-glow" style={{ padding: 22, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 18, alignItems: 'center' }}>
           <div>
-            <p className="hud-label">OSIRIS world-state</p>
+            <p className="hud-label">OSIRIS world-state · <a href="/market-lab" style={{ color: "var(--cyan-primary)" }}>Market lab ↗</a></p>
             <h1 style={{ margin: '6px 0 8px', fontSize: 34, letterSpacing: '-0.04em' }}>
               Historical intelligence explorer
             </h1>

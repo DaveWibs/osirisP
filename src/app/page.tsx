@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Activity, Database, Wifi, Play, Network, Crosshair } from 'lucide-react';
+import { TrafficControls } from '@/components/TrafficControls';
 import IntelFeed from '@/components/IntelFeed';
 import MarketsPanel from '@/components/MarketsPanel';
 import ScmPanel from '@/components/ScmPanel';
@@ -85,12 +87,11 @@ function getYouTubeWatchUrl(url: string): string {
 }
 
 export default function Dashboard() {
-  const dataRef = useRef<any>({});
-  const [dataVersion, setDataVersion] = useState(0);
-  const data = dataRef.current;
+  const [feeds,setFeeds] = useState<any>({});
 
   const [backendStatus, setBackendStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
   const [mapView, setMapView] = useState({ zoom: 2.5, latitude: 20 });
+  const trafficView = useRef(false);
   const [flyToLocation, setFlyToLocation] = useState<{ lat: number; lng: number; zoom?: number; ts: number } | null>(null);
   const [globalStats, setGlobalStats] = useState<any>(null);
   const mouseCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -130,7 +131,7 @@ export default function Dashboard() {
 
   // ── DEFAULT: Most layers OFF — fast initial load ──
   const [activeLayers, setActiveLayers] = useState({
-    flights: false,
+    flights: true,
     private: false,
     jets: false,
     military: false,
@@ -193,7 +194,7 @@ export default function Dashboard() {
       fetch('/api/geo')
         .then(r => r.json())
         .then(geo => {
-          if (geo.status === 'success' && geo.lat && geo.lon) {
+          if (!trafficView.current && geo.status === 'success' && geo.lat && geo.lon) {
             setFlyToLocation({ lat: geo.lat, lng: geo.lon, ts: Date.now() });
             setMapView(v => ({ ...v, zoom: 12 }));
           }
@@ -321,15 +322,15 @@ export default function Dashboard() {
 
   // ── SHARED FETCH UTILITY (Fixes #107 — single definition, not 3 copies) ──
   const fetchEndpoint = useCallback(async (url: string, transform?: (d: any) => any, options?: RequestInit) => {
-    if (typeof document !== 'undefined' && document.hidden) return;
+    // A hidden tab may mount before its first visit. Never lose the one-shot map feeds.
+    if (document.hidden && !/^\/api\/(flights|maritime|cctv)(\?|$)/.test(url)) return;
     try {
       // Force the browser to bypass its local disk cache for real-time data
       const res = await fetch(url, { ...options, cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
         const d = transform ? transform(json) : json;
-        dataRef.current = { ...dataRef.current, ...d };
-        setDataVersion(v => v + 1);
+        setFeeds((prev:typeof feeds)=>({ ...prev, ...d }));
         setBackendStatus('connected');
       }
     } catch (e) {
@@ -443,8 +444,7 @@ export default function Dashboard() {
       const res = await fetch(`/data/submarine-cables.json?v=${ts}`);
           if (res.ok) {
              const cablesData = await res.json();
-             dataRef.current = { ...dataRef.current, submarine_cables: cablesData.features };
-             setDataVersion(v => v + 1);
+             setFeeds((prev:typeof feeds)=>({ ...prev, submarine_cables:cablesData.features }));
           }
         } catch (e) { console.warn('Cables fetch failed'); }
       })();
@@ -471,7 +471,7 @@ export default function Dashboard() {
   useEffect(() => {
     const intervals: ReturnType<typeof setInterval>[] = [];
     if (activeLayers.flights || activeLayers.military || activeLayers.jets || activeLayers.private) {
-      intervals.push(setInterval(() => fetchEndpoint('/api/flights'), 300000)); // 5 min (was 2 min)
+      intervals.push(setInterval(() => !document.hidden && fetchEndpoint('/api/flights'), 90000));
     }
 
     if (activeLayers.balloons) {
@@ -481,7 +481,7 @@ export default function Dashboard() {
       intervals.push(setInterval(() => fetchEndpoint('/api/radiation', d => ({ radiation: d.stations })), 300000)); // 5m
     }
     if (activeLayers.maritime) {
-      intervals.push(setInterval(() => fetchEndpoint('/api/maritime', d => ({ maritime_ports: d.ports, maritime_chokepoints: d.chokepoints, maritime_ships: d.ships })), 10000)); // 10s
+      intervals.push(setInterval(() => !document.hidden && fetchEndpoint('/api/maritime', d => ({ maritime_ports: d.ports, maritime_chokepoints: d.chokepoints, maritime_ships: d.ships })), 10000)); // 10s
     }
     if ((activeLayers as any).cyber_attacks) {
       intervals.push(setInterval(() => {
@@ -490,8 +490,15 @@ export default function Dashboard() {
         layerFetchedRef.current.add('cyber_attacks');
       }, 10000)); // 10s — rapid refresh
     }
-    return () => intervals.forEach(clearInterval);
-  }, [activeLayers, fetchEndpoint]);
+    function resumeTraffic() {
+      if(document.hidden) return;
+      if(activeLayers.flights || activeLayers.military || activeLayers.jets || activeLayers.private) fetchEndpoint('/api/flights');
+      if(activeLayers.maritime) fetchEndpoint('/api/maritime',d=>({maritime_ports:d.ports,maritime_chokepoints:d.chokepoints,maritime_ships:d.ships}));
+      if(activeLayers.cctv && !feeds.cameras?.length) fetchEndpoint('/api/cctv?region=all');
+    }
+    document.addEventListener('visibilitychange',resumeTraffic);
+    return () => {intervals.forEach(clearInterval);document.removeEventListener('visibilitychange',resumeTraffic);};
+  }, [activeLayers, fetchEndpoint, feeds.cameras]);
 
   // CCTV: loaded once on layer toggle via layerFetchedRef (no viewport polling)
 
@@ -501,11 +508,11 @@ export default function Dashboard() {
   // Produces node coordinates for the SDK network mesh visualization.
   // Does NOT duplicate existing layer visuals — SDK layer is LINES ONLY.
   // Cameras are excluded — they have their own dedicated layer.
-  useEffect(() => {
+  const data = useMemo(() => {
+    const data=feeds;
     const anyActive = activeLayers.sdk_sea || activeLayers.sdk_air || activeLayers.sdk_naval;
     if (!anyActive) {
-      dataRef.current = { ...dataRef.current, sdk_entities: [] };
-      return;
+      return { ...data, sdk_entities: [] };
     }
 
     const sdkEntities: any[] = [];
@@ -536,7 +543,7 @@ export default function Dashboard() {
       if (!s.lat || !s.lng) continue;
       sdkEntities.push({
         type: 'Feature', geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
-        properties: { domain: 'SEA', name: s.name || `MMSI-${s.mmsi}`, source: 'AIS Stream' },
+        properties: { domain: 'SEA', name: s.name || `MMSI-${s.mmsi}`, source: s.source || 'AIS Stream' },
       });
     }
 
@@ -573,8 +580,8 @@ export default function Dashboard() {
       }
     }
 
-    dataRef.current = { ...dataRef.current, sdk_entities: sdkEntities };
-  }, [dataVersion, activeLayers.sdk_sea, activeLayers.sdk_air, activeLayers.sdk_naval]);
+    return { ...data, sdk_entities: sdkEntities };
+  }, [feeds, activeLayers.sdk_sea, activeLayers.sdk_air, activeLayers.sdk_naval]);
 
   const totalFlights = useMemo(() => (
     (data.commercial_flights?.length||0)+(data.private_flights?.length||0)+(data.private_jets?.length||0)+(data.military_flights?.length||0)
@@ -866,6 +873,13 @@ export default function Dashboard() {
           </div>
         </div>
 
+        <TrafficControls air={activeLayers.flights} sea={activeLayers.maritime} flights={data.commercial_flights}
+          ships={data.maritime_ships} cameras={data.cameras} directory={data.directory} focus={(layer,point,zoom)=>{
+            trafficView.current=true;
+            setActiveLayers(prev=>({...prev,[layer]:true}));
+            if(point) setFlyToLocation({...point,zoom,ts:Date.now()});
+          }}/>
+        <Link href="/research" className="pointer-events-auto w-fit bg-black/80 px-3 py-2 text-xs text-[#ede0b9] hover:underline">Market research ↗</Link>
         {/* Scale Bar */}
         {!isMobile && (
           <div className="pl-0.5">

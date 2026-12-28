@@ -125,8 +125,8 @@ BEGIN
         END IF;
     END LOOP;
 
-    IF (SELECT COUNT(*) FROM schema_migrations) <> 22 THEN
-        RAISE EXCEPTION 'Expected 22 migration records';
+    IF (SELECT COUNT(*) FROM schema_migrations) <> 29 THEN
+        RAISE EXCEPTION 'Expected 29 migration records';
     END IF;
 
     IF EXISTS (
@@ -533,7 +533,7 @@ for _ in $(seq 1 30); do
 done
 
 migration_count="$(run_psql --tuples-only --no-align --command='SELECT COUNT(*) FROM schema_migrations;' | tr -d '[:space:]')"
-if [[ "${migration_count}" != "20" ]]; then
+if [[ "${migration_count}" != "29" ]]; then
     echo "Migration state did not survive database restart" >&2
     exit 1
 fi

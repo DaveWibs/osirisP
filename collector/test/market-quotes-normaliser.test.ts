@@ -42,6 +42,16 @@ describe('normaliseMarketQuoteFeed', () => {
     expect(result.records[1]).toMatchObject({ symbol: 'CL=F', up: false });
   });
 
+  it('retains quoted precision for exchange rates and fractional commodity prices', () => {
+    const result = [
+      { symbol: 'AUDUSD=X', regularMarketPrice: 0.641239 },
+      { symbol: 'NG=F', regularMarketPrice: 3.104 },
+      { symbol: 'HG=F', regularMarketPrice: 4.1005 },
+    ];
+    const feed = normaliseMarketQuoteFeed(Buffer.from(JSON.stringify({ quoteResponse: { result } })), observedAt);
+    expect(feed.records.map(r => r.price)).toEqual(result.map(q => q.regularMarketPrice));
+  });
+
   it('rejects invalid Yahoo Finance response bodies', () => {
     expect(() => normaliseMarketQuoteFeed(Buffer.from('{'), observedAt)).toThrow(
       MarketQuoteNormalisationError,

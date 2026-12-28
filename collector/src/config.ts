@@ -65,7 +65,7 @@ const DEFAULT_IODA_OUTAGES_ENDPOINT =
 // HTTP 429 regardless of cookie/crumb. Quotes are fetched via the internal
 // yfinance-proxy sidecar, which re-emits the Yahoo v7 response shape.
 const DEFAULT_YAHOO_MARKET_QUOTES_ENDPOINT =
-  "http://yfinance-proxy:8321/v7/finance/quote?symbols=RTX,LMT,NOC,GD,BA,PLTR,CL%3DF,BZ%3DF,GC%3DF,SI%3DF,HG%3DF,NG%3DF,ZW%3DF,ZC%3DF,BTC-USD,ETH-USD,ES%3DF,NQ%3DF";
+  "http://yfinance-proxy:8321/v7/finance/quote?symbols=RTX,LMT,NOC,GD,BA,PLTR,CL%3DF,BZ%3DF,GC%3DF,SI%3DF,HG%3DF,NG%3DF,ZW%3DF,ZC%3DF,BTC-USD,ETH-USD,ES%3DF,NQ%3DF,EURUSD%3DX,GBPUSD%3DX,AUDUSD%3DX,NZDUSD%3DX,JPY%3DX,CAD%3DX,CHF%3DX";
 const DEFAULT_AIRPLANES_LIVE_MILITARY_ENDPOINT = "https://api.airplanes.live/v2/mil";
 const DEFAULT_ADSB_LOL_MILITARY_ENDPOINT = "https://api.adsb.lol/v2/mil";
 

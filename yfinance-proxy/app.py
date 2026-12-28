@@ -71,6 +71,27 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/health":
             self.respond(200, {"status": "ok"})
             return
+        if parsed.path == "/history/hourly":
+            # Fixed, internal, read-only candle requests from the research worker.
+            params = parse_qs(parsed.query)
+            symbol = params.get("symbol", [""])[0]
+            period = params.get("period", [""])[0]
+            if not SYMBOL_PATTERN.fullmatch(symbol) or period not in ("1y", "5d"):
+                self.respond(400, {"error": "invalid historical request"})
+                return
+            try:
+                table = yf.Ticker(symbol).history(period=period, interval="1h", auto_adjust=False,
+                                                  actions=False, timeout=20, raise_errors=True)
+                if table.empty:
+                    self.respond(502, {"error": "no candle data"})
+                    return
+                # Keep the complete provider frame including nulls and OHLCV.
+                from json import loads
+                data = loads(table.to_json(orient="split", date_unit="ms", double_precision=15))
+                self.respond(200, {"symbol": symbol, "period": period, "frame": data})
+            except Exception as error:
+                self.respond(502, {"error": type(error).__name__})
+            return
         if parsed.path != "/v7/finance/quote":
             self.respond(404, {"error": "unknown path"})
             return

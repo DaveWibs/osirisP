@@ -38,6 +38,16 @@ describe("loadConfig", () => {
     });
   });
 
+  it("requests FX, energy and metals on the existing quote feed", () => {
+    const url = loadConfig(requiredEnvironment).yahooMarketQuotesEndpoint;
+    const symbols = url.searchParams.get("symbols")!.split(",");
+    expect(symbols).toHaveLength(25);
+    expect(symbols).toEqual(expect.arrayContaining([
+      "EURUSD=X", "AUDUSD=X", "GBPUSD=X", "NZDUSD=X", "JPY=X", "CAD=X", "CHF=X",
+      "CL=F", "BZ=F", "NG=F", "GC=F", "SI=F", "HG=F",
+    ]));
+  });
+
   it("coerces supported booleans and numeric bounds", () => {
     const config = loadConfig({
       ...requiredEnvironment,

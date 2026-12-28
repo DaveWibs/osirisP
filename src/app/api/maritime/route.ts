@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import WebSocket from 'ws';
+import { recentBaltic } from './baltic';
 
 /**
  * OSIRIS — Maritime Intelligence
@@ -209,15 +210,8 @@ function connectAisStream() {
 // Start connection process asynchronously
 connectAisStream();
 
-// --- SCM Integration: VesselAPI Hybrid Fallback (Satellite AIS) ---
-let lastVesselApiFetch = 0;
-async function fetchVesselApiFallback() {
-  // Mock data removed per user request. We only rely on real live stream data.
-}
-
 export async function GET() {
-  // Trigger Hybrid Fallback
-  await fetchVesselApiFallback();
+  const baltic=await recentBaltic();
 
   // Clean up stale ships (older than 10 minutes)
   const now = Date.now();
@@ -227,7 +221,11 @@ export async function GET() {
     }
   }
 
-  const ships = Array.from(shipsCache.values());
+  const reports=new Map(shipsCache);
+  for (const vessel of baltic) {
+    if ((reports.get(vessel.mmsi)?.timestamp??0)<vessel.timestamp) reports.set(vessel.mmsi,vessel);
+  }
+  const ships = Array.from(reports.values());
 
   // Dynamically calculate live traffic (Fast approximation of Haversine)
   const getDistanceKm = (lat1: number, lng1: number, lat2: number, lng2: number) => {
@@ -251,6 +249,7 @@ export async function GET() {
     }
 
     // Heuristic: More than 40% waiting indicates congestion
+    if(!nearbyCount) return { ...port, congestion:'UNKNOWN', dwell_time:'No recent AIS coverage' };
     const congestionRatio = nearbyCount > 0 ? waitingCount / nearbyCount : 0;
     let congestionStatus = 'NORMAL';
     let estDwellTime = '1-2 Days';
@@ -285,7 +284,7 @@ export async function GET() {
 
     return {
       ...choke,
-      traffic: `${choke.traffic} | LIVE SHIPS: ${nearbyCount}`,
+      traffic: nearbyCount ? `${choke.traffic} | AIS REPORTS: ${nearbyCount}` : choke.traffic,
       risk: dynamicRisk
     };
   });
@@ -297,6 +296,7 @@ export async function GET() {
     total_ports: dynamicPorts.length,
     total_chokepoints: dynamicChokepoints.length,
     total_ships: ships.length,
+    coverage: { baltic: baltic.length, stream: shipsCache.size, attribution:'Fintraffic / Digitraffic · CC BY 4.0' },
     timestamp: new Date().toISOString(),
   }, {
     headers: { 
