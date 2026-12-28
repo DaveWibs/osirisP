@@ -5,7 +5,12 @@ export const version = 'research-1';
 export async function persist(client: Pick<PoolClient,'query'>, job: Job, batch: Batch, run: string, archive: Record<string, unknown>) {
   await client.query('BEGIN');
   try {
-    if (batch.prices.length) await client.query(
+    if (job.source==='research-hourly') await client.query(
+      `INSERT INTO lab_candles(symbol,cutoff,close,source_id,run_id)
+       SELECT symbol,to_timestamp(cutoff/1000.0),close,$2,$3
+       FROM jsonb_to_recordset($1::jsonb) AS b(symbol text,cutoff bigint,close float8)
+       ON CONFLICT (symbol,cutoff) DO NOTHING`,[JSON.stringify(batch.prices),job.source,run]);
+    else if (batch.prices.length) await client.query(
       `INSERT INTO research_bars(symbol,cutoff,close,ohlcv,source_id,run_id)
        SELECT symbol,to_timestamp(cutoff/1000.0),close,ohlcv,$2,$3
        FROM jsonb_to_recordset($1::jsonb) AS b(symbol text, cutoff bigint, close float8, ohlcv jsonb)

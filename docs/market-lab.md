@@ -18,9 +18,17 @@ The 28 live instruments cover seven FX pairs (AUD/USD, EUR/USD, GBP/USD, NZD/USD
 
 The existing Yahoo Finance source now requests 25 symbols per batch at the existing frequency, subject to [provider terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html). A custom YAHOO_MARKET_QUOTES_URL remains authoritative. The v2 parser retains fractional quotes. Earlier rows retain their original precision.
 
+### Historical replay and live collection
+
+The lab opens the historical replay while there is insufficient first-seen data to score a live model. Both tabs show their own number of observations. The replay never seeds live training or creates a live forecast. Save and Import preserve the replay flag. Older unlabelled v1 exports remain first-seen replays.
+
+Migration 0030 adds a separate lab_candles table. BTC and ETH use the existing Coinbase archive for historical testing, including the alternate ticker choices. SOL uses SOL-USD. The other series use the existing internal Yahoo Finance service. The worker requests a year of hourly bars on first run and five recent days every six hours after that, with a full refresh after an extended gap. It archives each service response before normalization and keeps the first value per market and cutoff. A custom deployment must make the internal yfinance-proxy reachable to the research worker. Never expose that port publicly.
+
+These bars are reconstructions at the provider’s sampling times. The label is shifted forward by one hour from the bar open. Equity cutoffs can land on the half-hour. Short final equity bars starting at 15:30 New York are excluded. Half-days, delays, missing bars, futures rolls and revisions can affect historical results. Historical features use linked cyber and outage posts, USGS M6+ update times and Houston-area warning issues. A zero requires coverage of that hour from the corresponding archives. Gaps remain missing. The regular live experiment continues using the first-seen signals below.
+
 ## First run
 
-Use the existing World-State Compose stack with migrations through 0029. For a lightweight research deployment set COLLECTOR_SOURCES to `coingecko-simple-price,bbc-world-rss,usgs-earthquakes,noaa-nws-alerts,yahoo-finance-market-quotes`. The standard stack still supports all its other feeds. Keep the database and raw archive on persistent storage. Back up both along with the database credential. Limit access to a trusted network.
+Use the existing World-State Compose stack with migrations through 0030. For a lightweight research deployment set COLLECTOR_SOURCES to `coingecko-simple-price,bbc-world-rss,usgs-earthquakes,noaa-nws-alerts,yahoo-finance-market-quotes`. The standard stack still supports all its other feeds. Keep the database and raw archive on persistent storage. Back up both along with the database credential. Limit access to a trusted network.
 
 An empty dashboard needs at least 52 consecutive closed hours for a first scored BTC example. Missing quotes or signals extend this. A fresh install with an intermittent source can have fewer samples than elapsed hours. Check the last successful feed time and the per-source diagnostics in /worldstate. A feed success does not guarantee every ticker was returned. Storage is the PostgreSQL database size plus a separate estimate of compressed archives from collector logs. Track actual dataset growth separately for snapshots and backups.
 
@@ -46,7 +54,7 @@ Open **Import** in Market lab and choose the JSON. The replay stays in that brow
 
 ## Historical event research
 
-Open **/research** from Market lab. The original live and imported hourly experiments still work separately. Upgrade the same database through migration 0029. To opt in, run one copy of `node collector/dist/research/worker.js` after the collector build with the same PostgreSQL environment (PGHOST, PGUSER, PGPASSWORD, PGDATABASE and optionally PGPORT) and writable RAW_ARCHIVE_PATH as the collector. The worker needs outbound HTTPS. Do not put credentials in the image. It persists the responses before parsing and resumes from successful collection windows. On TrueNAS the OSIRIS stack starts the worker automatically. An independent fresh checkout needs the worker for historical results.
+Open **/research** from Market lab. The original live and imported hourly experiments still work separately. Upgrade the same database through migration 0030. To opt in, run one copy of `node collector/dist/research/worker.js` after the collector build with the same PostgreSQL environment (PGHOST, PGUSER, PGPASSWORD, PGDATABASE and optionally PGPORT) and writable RAW_ARCHIVE_PATH as the collector. The worker needs outbound HTTPS. Do not put credentials in the image. It persists the responses before parsing and resumes from successful collection windows. On TrueNAS the OSIRIS stack starts the worker automatically. An independent fresh checkout needs the worker for historical results.
 
 Data starts in January 2024. Separate research_bars and research_events tables keep first inserts by symbol and cutoff or by source and event ID. The collection run links back to the archived response. This reconstructs history using publicly available records that can be revised or removed. It cannot recover what an observer actually saw at the time. Check source rights in the catalogue before sharing. Use the live collector to validate any hypotheses on fresh data.
 

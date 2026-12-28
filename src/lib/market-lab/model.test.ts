@@ -6,6 +6,17 @@ const fixture = (n: number) => Array.from({length:n}, (_,i) => ({
   t: Date.UTC(2025,1,1) + i*hour, price: 100 + Math.sin(i/3), news:i%3, quakes:i%2, weather:0,
 }));
 describe('hourly replay', () => {
+  it('preserves half-hour equity cutoffs only in a labelled archive, separate from live training',()=>{
+    const bars=fixture(80).map(row=>({...row,t:row.t+hour/2}));
+    const data={version:1,symbol:'BA',rows:bars};
+    expect(()=>parseSnapshot(data)).toThrow();
+    const archive=parseSnapshot({...data,replay:true});
+    expect(archive.replay).toBe(true);
+    const report=context(archive,evaluate(archive.rows),false);
+    expect(report.source).toContain('Historical');
+    expect(report.unscoredAtEndOfData).toBe(null);
+    expect(report.scored).toBeGreaterThan(0);
+  });
   it('requires completed training labels before issuing the first estimate', () => {
     expect(evaluate(fixture(minimum+2)).pending).toBeNull();
     const first = evaluate(fixture(minimum+3));

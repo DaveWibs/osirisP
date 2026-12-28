@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { stealthFetch } from '@/lib/stealthFetch';
 
 export const maxDuration = 60;
+import { ukDirectory, ukSites } from './uk';
 import { fetchAsfinagCameras } from './asfinag';
 import { fetchBulgariaCameras } from './bulgaria';
 import { fetchGreeceCameras } from './greece';
@@ -413,7 +414,7 @@ async function fetchMiddleEastCameras(): Promise<any[]> {
 // ═══ REGION MAPPING ═══
 const REGION_FETCHERS: Record<string, () => Promise<any[]>> = {
   'middle-east': fetchMiddleEastCameras,
-  'uk': fetchTfLCameras,
+  'uk': async () => [...ukSites, ...await fetchTfLCameras()],
   'us-west': async () => { const [w, c] = await Promise.all([fetchWSDOTCameras(), fetchCaltransCameras()]); return [...w, ...c]; },
   'us-east': fetchUSEastCameras,
   'us-central': fetchUSCentralCameras,
@@ -447,7 +448,7 @@ const REGION_FETCHERS: Record<string, () => Promise<any[]>> = {
 function getRegionsForBounds(lat: number, lng: number, radius: number): string[] {
   const regions: string[] = [];
   // UK
-  if (lat > 49 && lat < 61 && lng > -8 && lng < 2) regions.push('uk');
+  if (lat > 49 && lat < 61 && lng > -9 && lng < 2) regions.push('uk');
   // US-East
   if (lat > 24 && lat < 49 && lng > -85 && lng < -66) regions.push('us-east');
   // US-West
@@ -512,9 +513,9 @@ function getRegionsForBounds(lat: number, lng: number, radius: number): string[]
   // Asia (includes Middle East, SE Asia, overriding parts of china but that's ok they can both load)
   if ((lat > -10 && lat < 60 && lng > 60 && lng < 150)) regions.push('asia');
   // Australia explicitly
-  if (lat > -45 && lat < -10 && lng > 110 && lng < 155) regions.push('asia');
+  if (lat > -45 && lat < -10 && lng > 110 && lng < 155) regions.push('australia','asia');
 
-  return regions.length > 0 ? regions : ['uk', 'us-east']; // Default fallback
+  return regions;
 }
 
 export async function GET(request: Request) {
@@ -558,7 +559,10 @@ export async function GET(request: Request) {
       ? 'no-store, max-age=0' 
       : 'public, s-maxage=300, stale-while-revalidate=600';
 
+    const directory = regionsToFetch.includes('uk') ? ukDirectory : [];
     return NextResponse.json({
+      directory,
+      total_directory: directory.length,
       cameras: allCameras,
       total: allCameras.length,
       sources,

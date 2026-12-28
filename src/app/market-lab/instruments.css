@@ -1,3 +1,7 @@
+.lab .lab-source{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 0 15px;border-top:1px solid var(--line)}
+.lab-source [role=group]{display:flex;gap:2px}
+.lab-source button{background:var(--hover);font-size:13px;padding-inline:9px}
+.lab .lab-source button[aria-pressed=true]{background:var(--control);color:var(--contrast)}
 .lab .market-picker{width:177px;min-width:0}
 .picker-label{display:block;font-size:12px;color:var(--muted);margin-bottom:1px}
 .picker-trigger,.quote-shortcut{position:relative;min-width:0}

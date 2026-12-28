@@ -73,7 +73,10 @@ async function cycle(){
     for (const job of jobs) {
       if(stop.signal.aborted || errors>=3) break;
       if(job.source!==source || !due(job,known.get(job.source+job.bucket),now)) continue;
-      if(await collect(job)) errors=0;
+      const last=known.get(job.source+job.bucket);
+      const request=source==='research-hourly' && last && now-last.collected<4*86400000
+        ? {...job,url:job.url.replace('period=1y','period=5d'),start:now-5*86400000} : job;
+      if(await collect(request)) errors=0;
       else errors++;
       await sleep(source==='research-coinbase'?450:source==='research-hn'?1100:2200);
     }

@@ -4,7 +4,7 @@ export const hour = 3_600_000;
 export const minimum = 48;
 export const features = ['news', 'quakes', 'weather'] as const;
 export type Bar = { t: number; price: number; news: number | null; quakes: number | null; weather: number | null };
-export type Snapshot = { version: 1; symbol: string; rows: Bar[] };
+export type Snapshot = { version: 1; symbol: string; rows: Bar[]; replay?:true };
 export type Storage = { databaseBytes: number; archiveBytes: number; archiveDay: number; lastFeed: string | null };
 
 export function parseSnapshot(input: unknown): Snapshot {
@@ -13,7 +13,7 @@ export function parseSnapshot(input: unknown): Snapshot {
     throw new Error('Expected an OSIRIS v1 export with a supported symbol and at most one year of hourly rows.');
   let last = 0;
   const rows = data.rows.map(row => {
-    if (!row || !Number.isSafeInteger(row.t) || row.t % hour || row.t <= last || row.t > Date.now()
+    if (!row || !Number.isSafeInteger(row.t) || row.t % (data.replay===true ? hour/2 : hour) || row.t <= last || row.t > Date.now()
       || !Number.isFinite(row.price) || row.price < 0.000001 || row.price > 1e12
       || features.some(key => row[key] !== null && (!Number.isSafeInteger(row[key]) || row[key] < 0))) {
       throw new Error('Invalid data. Check chronological UTC hours, positive prices and nullable event counts.');
@@ -22,7 +22,7 @@ export function parseSnapshot(input: unknown): Snapshot {
     const { t, price, news, quakes, weather } = row;
     return { t, price, news, quakes, weather };
   });
-  return { version: 1, symbol: data.symbol, rows };
+  return { version: 1, symbol: data.symbol, rows, ...(data.replay===true ? {replay:true} : {}) };
 }
 
 type Vector = (number | null)[];

@@ -4,7 +4,7 @@ export const begin = Date.UTC(2024,0,1);
 const hour = 3600000;
 const day = 24 * hour;
 export const terms = ['cyberattack', 'ransomware', 'data breach', 'outage'];
-export type Source = 'research-hn' | 'research-usgs' | 'research-iem' | 'research-coinbase' | 'research-fred';
+export type Source = 'research-hn' | 'research-usgs' | 'research-iem' | 'research-coinbase' | 'research-fred' | 'research-hourly';
 export type Job = { source: Source; url: string; bucket: string; start: number; end: number; refresh: number; tag: string };
 export interface HistoryRow { symbol: string; cutoff: number; close: number; ohlcv: number[] | null }
 export interface EventRow {
@@ -52,6 +52,14 @@ export function plan(now: number) {
         {granularity:'3600',start:iso(start),end:iso(end)},symbol,start,end,end===start+width ? Infinity : hour);
     }
   }
+  // Coinbase already provides BTC and ETH. Keep these jobs independent so
+  // an unavailable quote never interrupts the existing research sources.
+  for (const symbol of ['GC=F','CL=F','BZ=F','NG=F','AUDUSD=X','EURUSD=X','GBPUSD=X',
+    'JPY=X','CAD=X','CHF=X','NZDUSD=X','SI=F','HG=F','SOL-USD','ES=F','NQ=F','ZC=F','ZW=F',
+    'BA','GD','LMT','NOC','PLTR','RTX']) {
+    add('research-hourly','http://yfinance-proxy:8321/history/hourly',
+      {symbol,period:'1y'},symbol,begin,stop,6*hour);
+  }
   return tasks;
 }
 
@@ -81,7 +89,30 @@ export function classify(hit: z.infer<typeof post>): EventRow | null {
 export function parse(job: Job, raw: string): Batch {
   const prices: HistoryRow[] = [], events: EventRow[] = [];
   const include = (t:number) => t>=job.start && t<job.end;
-  if (job.source === 'research-fred') {
+  if (job.source === 'research-hourly') {
+    const payload=z.object({symbol:z.literal(job.tag),frame:z.object({
+      columns:z.array(z.string()),index:z.array(z.number().int().positive()).max(9000),
+      data:z.array(z.array(z.number().nullable())).max(9000),
+    })}).parse(JSON.parse(raw));
+    const {columns,index,data}=payload.frame;
+    const closeColumn=columns.indexOf('Close');
+    if(closeColumn<0 || data.length!==index.length) throw new Error('Invalid candle frame');
+    const seen=new Set<number>();
+    for(const [i,start] of index.entries()) {
+      const close=data[i]?.[closeColumn];
+      const cutoff=start+hour;
+      // Stock bars can start on the half-hour. Use the actual end of a
+      // complete interval, skipping abbreviated final regular-session bars.
+      if(!include(start)||cutoff>job.end||start%(hour/2)!==0||!close||close<=0||seen.has(cutoff))continue;
+      if(!job.tag.includes('=') && !job.tag.includes('-')) {
+        const local=Number(new Date(start).toLocaleString('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}));
+        if(local<9||local>=15)continue;
+      }
+      seen.add(cutoff);
+      prices.push({symbol:job.tag,cutoff,close,ohlcv:null});
+    }
+    if(!prices.length)throw new Error('No completed hourly candles');
+  } else if (job.source === 'research-fred') {
     const [header,...rows] = raw.trim().split(/\r?\n/);
     if (header !== 'observation_date,SP500,NASDAQCOM') throw new Error('Unexpected FRED columns');
     for (const line of rows) {

@@ -12,6 +12,16 @@ describe('historical research',()=>{
     expect(parsed.prices[0]?.ohlcv).toEqual([2,4,1,3,11]);
     expect(j.end-j.start).toBeLessThanOrEqual(300*3600000);
   });
+  it('isolates hourly history, ignores incomplete bars and deduplicates cutoffs',()=>{
+    const list=jobs.filter(j=>j.source==='research-hourly');
+    expect(list).toHaveLength(24);
+    const job=list.find(j=>j.tag==='GC=F')!;
+    const ts=job.end-3600000;
+    const input={symbol:job.tag,frame:{columns:['Open','Close'],index:[ts,ts,ts+3600000],data:[[3,3.127],[4,6],[5,8]]}};
+    expect(parse(job,JSON.stringify(input)).prices).toEqual([{symbol:'GC=F',cutoff:job.end,close:3.127,ohlcv:null}]);
+    expect(()=>parse(job,JSON.stringify({...input,symbol:'FAKE'}))).toThrow();
+    expect(()=>parse(job,JSON.stringify({...input,frame:{columns:['Close'],index:[],data:[]}}))).toThrow();
+  });
   it('closes windows that were only partially populated before rollover',()=>{
     const j=jobs.find(j=>j.tag==='BTC-USD' && j.start===begin)!;
     expect(due(j,{collected:now,end:j.end-1},now)).toBe(true);
