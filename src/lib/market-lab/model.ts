@@ -1,4 +1,5 @@
-export const instruments = ['BTC', 'ETH', 'SOL', 'ES=F', 'NQ=F', 'CL=F', 'BZ=F', 'GC=F', 'SI=F', 'HG=F', 'NG=F', 'ZW=F', 'ZC=F', 'RTX', 'LMT', 'NOC', 'GD', 'BA', 'PLTR', 'BTC-USD', 'ETH-USD'];
+import { instruments } from './instruments';
+export { instruments };
 export const hour = 3_600_000;
 export const minimum = 48;
 export const features = ['news', 'quakes', 'weather'] as const;

@@ -1,8 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Dashboard } from './Dashboard';
+import { InstrumentPicker, QuoteStrip, type Quotes } from './InstrumentPicker';
+import { bySymbol, catalogue, formatPrice, type Quote } from '@/lib/market-lab/instruments';
 import { ArrowUpRight, Download, RefreshCw, Upload } from 'lucide-react';
 import { evaluate, features, hour, instruments, minimum, parseSnapshot, type Prediction, type Snapshot, type Storage } from '@/lib/market-lab/model';
 import { context } from '@/lib/market-lab/context';
@@ -41,12 +44,25 @@ function Chart({ scores }: { scores: Prediction[] }) {
 }
 
 export default function MarketLab() {
-  const [symbol,setSymbol] = useState('BTC');
+  return <Suspense fallback={<Dashboard current="Market lab" ask={null}>
+    <h1>Hourly market forecasts</h1><p role="status">Reading instruments…</p>
+  </Dashboard>}><HourlyLab/></Suspense>;
+}
+
+function HourlyLab() {
+  const params = useSearchParams();
+  const requested = params.get('symbol') ?? '';
+  const [quotes,setQuotes] = useState<Quotes>({});
+  const [canForecast,setCanForecast] = useState(false);
   const [days,setDays] = useState(30);
-  const [snapshot,setSnapshot] = useState<Snapshot | null>(null);
+  const [loaded,setSnapshot] = useState<Snapshot | null>(null);
   const [storage,setStorage] = useState<Storage | null>(null);
   const [error,setError] = useState('');
   const [imported,setImported] = useState(false);
+  const symbol = imported && loaded ? loaded.symbol : instruments.includes(requested) ? requested : 'BTC';
+  const snapshot = loaded?.symbol===symbol ? loaded : null;
+  const item = bySymbol[symbol];
+  const quote = quotes[symbol];
   const [generation,refresh] = useState(0);
   const [loadedAt,setLoadedAt] = useState(0);
   const file = useRef<HTMLInputElement>(null);
@@ -59,7 +75,11 @@ export default function MarketLab() {
         const payload = await response.json();
         if (ctrl.signal.aborted) return;
         if (!response.ok) throw new Error(payload.error);
-        setSnapshot(parseSnapshot(payload));
+        const data = parseSnapshot(payload);
+        if(data.symbol!==symbol) throw new Error('Quote response did not match this instrument.');
+        setSnapshot(data);
+        setCanForecast(payload.canForecast===true);
+        setQuotes(Object.fromEntries((payload.quotes as Quote[]).map(q=>[q.symbol,q])));
         setStorage(payload.storage);
         setLoadedAt(Date.now());
         setError('');
@@ -76,25 +96,33 @@ export default function MarketLab() {
     try {
       if (f.size > 2_000_000) throw new Error('Export is larger than 2 MB.');
       const data = parseSnapshot(JSON.parse(await f.text()));
-      setImported(true); setSnapshot(data); setSymbol(data.symbol); setStorage(null); setError(''); setLoadedAt(Date.now());
+      setImported(true); setSnapshot(data); setQuotes({}); setStorage(null); setError(''); setLoadedAt(Date.now());
     } catch (e) { setError(e instanceof Error ? e.message : 'Cannot open file.'); }
   }
   const result = useMemo(()=>evaluate(snapshot?.rows ?? []),[snapshot]);
   const { model, priceOnly, flat, scored, eligible, pending } = result;
   const rows = snapshot?.rows ?? [];
   const latest = rows.at(-1);
-  const live = pending && !imported && loadedAt < pending.t+hour && (['BTC','ETH','SOL','BTC-USD','ETH-USD'].includes(symbol)
-    || new Date(pending.t).toLocaleString('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}) !== '16');
+  const live = pending && !imported && canForecast && loadedAt < pending.t+hour;
+  const schedule = item.group==='Crypto' ? 'Every hour, including weekends'
+    : item.group==='Currencies' ? 'Sunday 17:00 to Friday 17:00 New York time'
+    : ['Energy','Metals'].includes(item.group) ? 'Sunday 18:00 to Friday 17:00 New York time, excluding the daily 17:00–18:00 break'
+    : 'Weekday closes from 10:00 to 16:00 New York time';
   const diff = model && priceOnly ? priceOnly.mae - model.mae : null;
   function reset() {setLoadedAt(0);setSnapshot(null);setStorage(null);setError('');setImported(false);refresh(n=>n+1);}
+  function choose(next:string) {
+    if(next===symbol) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('symbol',next);
+    window.history.replaceState(null,'',url);
+    reset();
+  }
   return <Dashboard current="Market lab"
-    ask={snapshot && <Ask key={symbol+':'+days+':'+imported+':'+latest?.t} summary={context(snapshot,result,imported)}/>}>
+    ask={snapshot && <Ask key={symbol+':'+days+':'+imported+':'+latest?.t} description={item.name+' · '+symbol+' · Hourly forecast'} summary={context(snapshot,result,imported)}/>}>
     <div className="lab-row lab-title">
       <h1>Hourly market forecasts</h1>
       <div className="selectors">
-        <label>Instrument<select value={symbol} disabled={imported} onChange={e=>{setSymbol(e.target.value);reset();}}>
-          {instruments.map(s=><option key={s}>{s}</option>)}
-        </select></label>
+        <InstrumentPicker label="Instrument" items={catalogue} symbol={symbol} quotes={quotes} disabled={imported} onPick={choose}/>
         {!imported && <label>Lookback<select value={days} onChange={e=>{setDays(+e.target.value);reset();}}>
           {[7,30,90,365].map(d=><option key={d} value={d}>{d} days</option>)}
         </select></label>}
@@ -106,13 +134,25 @@ export default function MarketLab() {
         </div>
       </div>
     </div>
+    {!imported && <>
+      <div className="quote-caption">
+        <small>Latest collected quotes · Select a market</small>
+        <small>Prices may be delayed<span className="hover-hint"> · Hover for details</span></small>
+      </div>
+      <QuoteStrip symbol={symbol} quotes={quotes} onPick={choose}/>
+    </>}
+    <div className="instrument-note" aria-live="polite">
+      <strong>{item.name} · {symbol}</strong>
+      <span>{item.description}</span>
+      {!imported && <span>{item.source} · {quote ? formatPrice(symbol,quote.price)+' collected '+date(quote.observed)+' UTC' : error ? 'Quotes unavailable' : !snapshot ? 'Reading quotes…' : 'Awaiting first quote'}</span>}
+    </div>
     {error && <p role="alert">{error}</p>}
     {!snapshot && !error && <p role="status">Reading the latest price observations…</p>}
     {snapshot && <>
       <dl className="lab-stats">
-        <div><dt>{symbol} · last close</dt><dd>{latest ? latest.price.toLocaleString('en-US',{maximumFractionDigits:5}) : '—'}</dd><small>{latest ? date(latest.t)+' UTC' : 'Waiting for a closed hour'}</small></div>
+        <div><dt>{symbol} · last hourly close</dt><dd>{latest ? formatPrice(symbol,latest.price) : '—'}</dd><small>{latest ? date(latest.t)+' UTC' : 'Waiting for a closed hour'}</small></div>
         <div><dt>Next hour · estimate</dt><dd>{live ? pct(pending.model):'—'}</dd><small>{live ? 'Until '+date(pending.t+hour)+' UTC' : imported?'Historical replay':'Needs fresh, consecutive data'}</small></div>
-        <div><dt>Scored forecasts</dt><dd>{scored.length.toLocaleString()}</dd><small>{rows.length} hourly observations</small></div>
+        <div><dt>Scored forecasts</dt><dd>{scored.length.toLocaleString()}</dd><small>{rows.length} hourly observation{rows.length===1?'':'s'}</small></div>
         <div><dt>Direction accuracy</dt><dd>{model?.direction == null?'—':model.direction.toFixed(1)+'%'}</dd><small>{model?.moving ?? 0} non-flat outcomes</small></div>
       </dl>
       <div className="lab-grid">
@@ -123,7 +163,8 @@ export default function MarketLab() {
       <section className="lab-card">
         <h2>{!model ? 'Collecting training history' : 'Forecast error'}</h2>
         {!model ? <>
-          <p>{Math.min(eligible,minimum)} of {minimum} training examples. Scoring starts with the next eligible outcome. With continuous quotes, allow about 52 hours from a fresh start.</p>
+          {!imported && <p><b>Sampling window</b> · {schedule}. {quote && !latest && 'The collected quote above has no eligible completed hour yet.'}</p>}
+          <p>{Math.min(eligible,minimum)} of {minimum} training examples. Scoring starts with the next eligible outcome. {item.group==='Crypto' ? 'Allow at least 52 hours with uninterrupted data.' : 'Session breaks and missing observations extend training time.'}</p>
           <progress value={Math.min(eligible,minimum)} max={minimum}/>
           <p>Each example needs four consecutive hourly closes and at least one observed event feed at forecast time. You can also import a previous OSIRIS export.</p>
         </> : <>
@@ -133,7 +174,7 @@ export default function MarketLab() {
           <p>Lower errors are better. Both error measures use percentage points of return.</p>
         </>}
         <details><summary>How this test works</summary><p>At each UTC hour, we predict the next return from the previous two returns. World-State adds log counts of new records first collected in that hour. A missing count uses the training mean. Each ridge regression fits only the previous 48–720 resolved examples. No gaps are bridged.</p>
-          <p>Closes are recent collected quotes. Equities and futures use weekday US daytime hours only. Delayed prices, holidays and contract rolls can distort results. These are replays without fees, spreads or execution. They do not establish profitability or causation.</p></details>
+          <p>Closes use quotes collected near the end of each hour. {schedule}. Collection time can differ from trade time. Delayed prices, holidays and contract rolls can distort results. These are replays without fees, spreads or execution. They do not establish profitability or causation.</p></details>
       </section>
         </div>
         <div className="lab-side">

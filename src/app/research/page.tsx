@@ -5,15 +5,17 @@ import { ArrowUpRight, Download, RefreshCw, SlidersHorizontal } from 'lucide-rea
 import { measuredEvidence } from '@/lib/market-lab/evidence';
 import { suggestedStudy } from '@/lib/market-lab/question';
 import { errorReduction, horizonLabel } from '@/lib/market-lab/comparison';
-import { groups, highImpact, horizons, hourly, markets, recovery, sectors, type Group, type Market, type Selection, type Study } from '@/lib/market-lab/study';
+import { groups, highImpact, horizons, hourly, recovery, sectors, type Group, type Market, type Selection, type Study } from '@/lib/market-lab/study';
 import { Ask } from '../market-lab/Ask';
+import { InstrumentPicker } from '../market-lab/InstrumentPicker';
+import { researchCatalogue } from '@/lib/market-lab/instruments';
 import { Dashboard } from '../market-lab/Dashboard';
 import { useStudies, type Archive } from './useStudies';
 import { Comparison, count, Outcome } from './Returns';
 import './research.css';
 
 const labels={cyber:'Cyber incidents',ransomware:'Ransomware',breach:'Data breaches',outage:'Service outages',weather:'Houston weather warnings',quake:'M6+ earthquake updates'};
-const names={'BTC-USD':'Bitcoin / USD','ETH-USD':'Ethereum / USD',NASDAQCOM:'Nasdaq Composite',SP500:'S&P 500'};
+const names=Object.fromEntries(researchCatalogue.map(item=>[item.symbol,item.name]));
 const iso=(t:number)=>new Date(t).toISOString();
 const stamp=(t:number)=>iso(t).slice(0,16).replace('T',' ');
 const defaults={sector:'All',region:'All',year:2024,cost:10};
@@ -137,10 +139,10 @@ export default function Research() {
     <div className="lab-title lab-row">
       <h1>Market response to reports</h1>
       <div className="selectors">
-        <label>Market<select value={s.market} onChange={e=>{
-          const market=e.target.value as Market;
+        <InstrumentPicker label="Market" items={researchCatalogue} symbol={s.market} onPick={symbol=>{
+          const market=symbol as Market;
           change({market,horizon:horizons(market).includes(horizon)?horizon:1});
-        }}>{markets.map(m=><option key={m} value={m}>{names[m]}</option>)}</select></label>
+        }}/>
         <label>Report type<select value={s.group} onChange={e=>change({group:e.target.value as Group,sector:'All',region:'All'})}>
           {groups.map(g=><option key={g} value={g}>{labels[g]}</option>)}
         </select></label>

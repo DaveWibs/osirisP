@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getWorldStateDatabase } from '@/lib/worldstate/database';
-import { historySql, storageSql } from '@/lib/market-lab/history.mjs';
+import { historySql, quotesSql, storageSql } from '@/lib/market-lab/history.mjs';
+import type { Quote } from '@/lib/market-lab/instruments';
 import { instruments, type Bar, type Storage } from '@/lib/market-lab/model';
 
 export const dynamic = 'force-dynamic';
@@ -13,11 +14,14 @@ export async function GET(request: NextRequest) {
   try {
     const db = getWorldStateDatabase();
     if (!db) throw new Error('offline');
-    const [prices, storage] = await Promise.all([
-      db.query<Bar>(historySql, [symbol, new Date(), days]),
+    const [prices, storage, quotes] = await Promise.all([
+      db.query<Bar & {canForecast:boolean}>(historySql, [symbol, new Date(), days]),
       db.query<Storage>(storageSql, [symbol]),
+      db.query<Quote>(quotesSql, [instruments]),
     ]);
-    return NextResponse.json({ version: 1, symbol, rows: prices.rows, storage: storage.rows[0] },
+    const rows = prices.rows.map(({t, price, news, quakes, weather}) => ({t, price, news, quakes, weather}));
+    return NextResponse.json({ version: 1, symbol, rows, storage: storage.rows[0],
+      canForecast: prices.rows.at(-1)?.canForecast ?? false, quotes: quotes.rows },
       { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'World-State is unavailable. Check the database or open an export.' }, { status: 503 });

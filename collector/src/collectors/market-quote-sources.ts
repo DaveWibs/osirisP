@@ -28,7 +28,7 @@ import type {
 } from '../storage/archive-writer.js';
 import { COLLECTOR_VERSION } from './usgs-earthquakes.js';
 
-export const MARKET_QUOTE_PARSER_VERSION = 'yahoo-market-quotes-v1';
+export const MARKET_QUOTE_PARSER_VERSION = 'yahoo-market-quotes-v2';
 export const MARKET_QUOTE_SCHEMA_VERSION = 1;
 
 const TRANSIENT_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);

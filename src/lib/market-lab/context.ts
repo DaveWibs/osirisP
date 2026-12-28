@@ -1,3 +1,4 @@
+import { bySymbol } from './instruments';
 import { features, minimum, type Evaluation, type Snapshot } from './model';
 
 export function context(data: Snapshot, result: Evaluation, imported: boolean) {
@@ -8,7 +9,8 @@ export function context(data: Snapshot, result: Evaluation, imported: boolean) {
     fromUTC: at(p.t), returnPct: p.model, priceOnlyPct: p.priceOnly, actualPct: p.actual,
   };
   return {
-    symbol: data.symbol, source: imported ? 'user-supplied historical snapshot' : 'OSIRIS database',
+    symbol: data.symbol, instrument: bySymbol[data.symbol].name, description: bySymbol[data.symbol].description,
+    source: imported ? 'user-supplied historical snapshot' : 'OSIRIS database',
     startUTC: at(rows[0]?.t), lastClosedHourUTC: at(latest?.t), lastPrice: latest?.price ?? null,
     observations: rows.length, eligible: result.eligible, minimumTrainingExamples: minimum,
     method: 'Next-hour return in percent. Rolling ridge on two hourly returns, with and without new event counts. Last 720 eligible training examples. Zero-change baseline. Direction excludes flat outcomes.',

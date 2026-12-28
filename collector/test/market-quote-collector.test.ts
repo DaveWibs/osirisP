@@ -117,7 +117,7 @@ describe('MarketQuoteCollector', () => {
     expect(archiveInputs[0]?.body).toEqual(fixtureBody);
     expect(archiveInputs[0]?.extension).toBe('json');
     expect(store.completed[0]?.parsed.records).toHaveLength(2);
-    expect(store.completed[0]?.parserVersion).toBe('yahoo-market-quotes-v1');
+    expect(store.completed[0]?.parserVersion).toBe('yahoo-market-quotes-v2');
     expect(result).toMatchObject({ recordsSeen: 2, retryCount: 0 });
   });
 });

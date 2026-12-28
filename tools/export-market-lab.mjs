@@ -12,7 +12,7 @@ try {
   await client.query('BEGIN READ ONLY');
   const { rows } = await client.query(historySql, [symbol, until, 365]);
   if (!rows.length) throw new Error('No eligible hourly data. Check symbol and end date.');
-  await writeFile(file, JSON.stringify({ version: 1, symbol, rows }), { flag: 'wx', mode: 0o600 });
+  await writeFile(file, JSON.stringify({ version: 1, symbol, rows: rows.map(({t, price, news, quakes, weather}) => ({t, price, news, quakes, weather})) }), { flag: 'wx', mode: 0o600 });
   console.log('Exported %d closed hours for %s', rows.length, symbol);
 } finally {
   await client.end();

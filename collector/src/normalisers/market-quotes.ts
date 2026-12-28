@@ -97,7 +97,8 @@ function normaliseQuote(quote: YahooQuote, observedAt: Date): NormalisedMarketQu
     displayName: quote.shortName ?? quote.longName ?? quote.symbol,
     quoteType: quote.quoteType ?? 'UNKNOWN',
     currency: quote.currency ?? null,
-    price: Math.round(quote.regularMarketPrice * 100) / 100,
+    // Keep sub-cent FX, gas and metals moves intact for return calculations.
+    price: quote.regularMarketPrice,
     changePercent: Math.round(changePercent * 100) / 100,
     up: changePercent >= 0,
     contentHash,
