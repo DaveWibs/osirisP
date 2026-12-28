@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Activity, ArrowUpRight, Download, RefreshCw, Send, Upload } from 'lucide-react';
+import { Activity, ArrowUpRight, Download, RefreshCw, Upload } from 'lucide-react';
 import { evaluate, features, hour, instruments, minimum, parseSnapshot, type Prediction, type Snapshot, type Storage } from '@/lib/market-lab/model';
 import { context } from '@/lib/market-lab/context';
+import { Ask } from './Ask';
 import './lab.css';
 
 const date = (t: number) => new Date(t).toISOString().slice(0,16).replace('T',' ');
@@ -37,34 +38,6 @@ function Chart({ scores }: { scores: Prediction[] }) {
     </svg>
     <div className="lab-row"><small>{date(slice[0].t)}</small><small>±{bound.toFixed(3)}% · UTC</small><small>{date(slice.at(-1)!.t)}</small></div>
   </>;
-}
-
-function Ask({ summary }: { summary: ReturnType<typeof context> }) {
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [sending, setSending] = useState(false);
-  async function ask() {
-    setSending(true);
-    try {
-      const response = await fetch('/api/v1/markets/ask', {method:'POST',
-        headers:{'content-type':'application/json','x-osiris-lab':'1'},body:JSON.stringify({question,summary})});
-      const data = await response.json();
-      setAnswer(data.answer ?? data.error);
-    } catch { setAnswer('Could not reach Ask OSIRIS. Please try again.'); }
-    finally { setSending(false); }
-  }
-  return <section className="lab-card">
-    <div className="lab-row"><h2>Ask OSIRIS</h2><small>OpenAI</small></div>
-    <p>Ask about this {summary.symbol} run. Only your question and a summary of the selected results go to OpenAI.</p>
-    <button className="prompt" onClick={()=>setQuestion(summary.scored ? 'Does World-State improve on both baselines? Explain the evidence and limits.' : 'What data do I still need to test this forecast?')}>
-      {summary.scored ? 'Does World-State help?' : 'What data is still missing?'} <ArrowUpRight size={14}/>
-    </button>
-    <form onSubmit={event=>{event.preventDefault();void ask();}}>
-      <textarea aria-label="Question about the results" placeholder="Ask about accuracy, signals or coverage…" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={800} required rows={3}/>
-      <button className="accent" disabled={sending || !question.trim()}><Send size={15}/>{sending?'Asking…':'Ask about this run'}</button>
-    </form>
-    <p aria-live="polite" className="reply">{answer}</p>
-  </section>;
 }
 
 export default function MarketLab() {
@@ -115,7 +88,7 @@ export default function MarketLab() {
   const diff = model && priceOnly ? priceOnly.mae - model.mae : null;
   function reset() {setSnapshot(null);setStorage(null);setError('');setImported(false);refresh(n=>n+1);}
   return <main className="lab"><div className="lab-wrap">
-    <nav className="lab-row"><Link href="/worldstate"><Activity size={20}/> OSIRIS　/　World-State</Link>
+    <nav className="lab-row"><Link href="/worldstate"><Activity size={20}/> OSIRIS　/　World-State</Link><Link href="/research" className="aqua">Historical research &amp; cyber reports <ArrowUpRight size={15}/></Link>
       <small>{imported?'Imported snapshot':loadedAt?'Last read '+date(loadedAt)+' UTC':'Connecting to World-State'}</small></nav>
     <div className="lab-row lab-title"><div><h1>Market lab</h1><p>Can world events improve a one-hour price forecast?</p></div>
       <div className="lab-actions">

@@ -1,0 +1,15 @@
+.study-controls{margin-bottom:21px}
+.study-controls label{display:grid;flex:1;gap:5px;color:#adbccd;font-size:12px}
+.study-controls select{min-width:110px;width:100%}
+.study-controls label:nth-child(-n+2){flex:1.75}
+.study-controls label:nth-child(-n+2) select{min-width:188px}
+.study .lab-stats strong{font-size:25px}
+.study .research-note{padding:12px 16px;background:#142530;color:#bcd4de;border-left:2px solid #53bfbb;margin:16px 0 26px}
+.study details{padding-top:12px;margin-top:12px;border-top:1px solid #283949}
+.study summary{color:#c0e4e7}
+.study article{padding:14px 0;border-top:1px solid #263443;overflow-wrap:anywhere}
+.study article a{display:block;margin:5px 0}
+.study .scroll-table{overflow:auto}
+.study b{font-weight:600;color:#f1f6fc}
+.study .lab-card .lab-row span{font-size:13px}
+@media(max-width:600px){.study .lab-stats strong{font-size:19px}.study-controls label:nth-child(-n+2){flex-basis:100%}.study table{min-width:368px}}
