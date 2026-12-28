@@ -67,6 +67,7 @@ async function fsyncDirectory(directory: string): Promise<void> {
     // Some filesystems do not support syncing directory handles. The file
     // itself is always synced before publication; ignore only known platform
     // limitations and surface all other filesystem errors.
+    if (process.platform === 'win32' && handle && errorCode(error) === 'EPERM') return;
     if (!['EBADF', 'EINVAL', 'ENOTSUP', 'EISDIR'].includes(errorCode(error) ?? '')) {
       throw error;
     }
@@ -153,7 +154,7 @@ export class ArchiveWriter {
     const contentHash = sha256Hex(input.body);
     const filename = `${timestampForFilename(input.timestamp)}-${contentHash}.${extension}.gz`;
     const absolutePath = join(directory, filename);
-    const relativePath = relative(this.root, absolutePath);
+    const relativePath = relative(this.root, absolutePath).replaceAll('\\', '/');
 
     if (isAbsolute(relativePath) || relativePath.startsWith('..')) {
       throw new Error('Archive path escaped its configured root');

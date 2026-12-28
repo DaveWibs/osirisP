@@ -1,0 +1,19 @@
+import { features, minimum, type Evaluation, type Snapshot } from './model';
+
+export function context(data: Snapshot, result: Evaluation, imported: boolean) {
+  const rows = data.rows;
+  const latest = rows.at(-1);
+  const at = (t?: number) => t ? new Date(t).toISOString() : null;
+  const prediction = (p: Evaluation['pending']) => p && {
+    fromUTC: at(p.t), returnPct: p.model, priceOnlyPct: p.priceOnly, actualPct: p.actual,
+  };
+  return {
+    symbol: data.symbol, source: imported ? 'user-supplied historical snapshot' : 'OSIRIS database',
+    startUTC: at(rows[0]?.t), lastClosedHourUTC: at(latest?.t), lastPrice: latest?.price ?? null,
+    observations: rows.length, eligible: result.eligible, minimumTrainingExamples: minimum,
+    method: 'Next-hour return in percent. Rolling ridge on two hourly returns, with and without new event counts. Last 720 eligible training examples. Zero-change baseline. Direction excludes flat outcomes.',
+    eventCounts: features.map(k => ({ name: k, latest: latest?.[k] ?? null, hoursCovered: rows.filter(r => r[k] !== null).length })),
+    scored: result.scored.length, worldState: result.model, priceOnly: result.priceOnly, noChange: result.flat,
+    unscoredAtEndOfData: prediction(result.pending), lastFive: result.scored.slice(-5).map(prediction),
+  };
+}

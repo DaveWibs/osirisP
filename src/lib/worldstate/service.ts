@@ -283,8 +283,8 @@ const SOURCE_DISCOVERY_COST_CLASSES = new Set<WorldStateSourceDiscoveryCostClass
   'unknown',
 ]);
 
-const EXPECTED_MIGRATION_COUNT = 27;
-const EXPECTED_LATEST_MIGRATION = '0027_source_discovery_candidates';
+const EXPECTED_MIGRATION_COUNT = 28;
+const EXPECTED_LATEST_MIGRATION = '0028_market_quote_times';
 const MARKET_ANOMALY_CALCULATION_VERSION = 'market-price-movement-v1';
 const MARKET_ANOMALY_METHOD = 'median-baseline-percent-move-with-mad-context';
 

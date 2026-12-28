@@ -3,3 +3,7 @@
 # spaces without rejecting otherwise consistent edits to those files.
 *.ts whitespace=cr-at-eol
 *.tsx whitespace=cr-at-eol
+
+# The Linux migration runner compares exact SQL bytes across platforms.
+*.sh text eol=lf
+*.sql text eol=lf
