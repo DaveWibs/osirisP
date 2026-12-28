@@ -2,6 +2,14 @@
 
 Open **/market-lab** or follow the link in **/worldstate**. The page reads World-State every five minutes. Select an instrument and 7, 30, 90 or 365 days. Save preserves the hourly observations as JSON. Export scored hours downloads forecast and realized returns as CSV.
 
+## Reading the dashboards
+
+The home route **/** opens the original map. Use **Market research** on the map to open **/research**. The shared navigation in Research and Market lab leads back to Map, to the other dashboard, and to the source diagnostics. The theme button changes these two dashboards and saves the choice in the current browser. **Ask OSIRIS** opens a panel for the current selection. Opening it does not make a model request.
+
+Research starts with four-hour Bitcoin returns after public cyber reports. Select a market and report type. **Filters and costs** contains sector, region, starting year and round-trip paper costs. Choose a horizon above the chart or from the comparison table. The browser calculates the selected horizon first and fills in the other rows as they finish. Crypto horizons are 1 hour, 4 hours, 24 hours, 7 days and 30 days. Daily indices use 1, 5 and 21 observed sessions.
+
+The chart compares returns after reports to matched controls. Use the pointer, touch or arrow keys to inspect a month. A blank month has no pairs. The forecast table measures whether adding the signal improves prediction accuracy. A positive return difference can coincide with higher forecast error. The CSV downloads below the horizon table follow the selected horizon. Expand the sections underneath for simulations, linked reports, archive status and methodology.
+
 ## First run
 
 Use the existing World-State Compose stack with migrations through 0029. For a lightweight research deployment set COLLECTOR_SOURCES to `coingecko-simple-price,bbc-world-rss,usgs-earthquakes,noaa-nws-alerts,yahoo-finance-market-quotes`. The standard stack still supports all its other feeds. Keep the database and raw archive on persistent storage. Back up both along with the database credential. Limit access to a trusted network.

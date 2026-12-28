@@ -1,15 +1,72 @@
-.study-controls{margin-bottom:21px}
-.study-controls label{display:grid;flex:1;gap:5px;color:#adbccd;font-size:12px}
-.study-controls select{min-width:110px;width:100%}
-.study-controls label:nth-child(-n+2){flex:1.75}
-.study-controls label:nth-child(-n+2) select{min-width:188px}
-.study .lab-stats strong{font-size:25px}
-.study .research-note{padding:12px 16px;background:#142530;color:#bcd4de;border-left:2px solid #53bfbb;margin:16px 0 26px}
-.study details{padding-top:12px;margin-top:12px;border-top:1px solid #283949}
-.study summary{color:#c0e4e7}
-.study article{padding:14px 0;border-top:1px solid #263443;overflow-wrap:anywhere}
-.study article a{display:block;margin:5px 0}
-.study .scroll-table{overflow:auto}
-.study b{font-weight:600;color:#f1f6fc}
-.study .lab-card .lab-row span{font-size:13px}
-@media(max-width:600px){.study .lab-stats strong{font-size:19px}.study-controls label:nth-child(-n+2){flex-basis:100%}.study table{min-width:368px}}
+.lab .filters{margin:-10px 0 6px;border-bottom:0}
+.lab .filters summary{display:inline-flex;gap:9px;align-items:center;padding-block:9px;min-height:40px;font-size:13px}
+.lab .filters summary::-webkit-details-marker{display:none}
+.lab .filters summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.lab .filters[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.lab .filters summary span{font-size:12px;color:var(--muted);font-weight:400;margin-left:4px}
+.lab .filters .selectors{padding-top:8px;gap:16px 28px}
+.lab .filters label{min-width:120px}
+.lab .periods{display:flex;align-items:center;gap:3px;flex-wrap:wrap;border-top:1px solid var(--ink);border-bottom:1px solid var(--line);margin:0 0 23px}
+.lab .periods strong{margin-right:14px;font-size:13px}
+.lab .periods button{min-width:43px}
+.lab .periods button[aria-pressed=true],.lab .periods button[aria-pressed=true]:hover{background:var(--control);color:var(--contrast)}
+.lab .periods small{margin-left:auto;font-size:12px}
+.lab .periods button:focus-visible{outline-offset:-3px}
+.lab .monthly{position:relative;padding:17px 0 0 54px}
+.lab .axis{position:absolute;top:8px;height:208px;left:0;width:46px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-size:12px;color:var(--muted)}
+.lab .plot{height:190px;border-block:1px solid var(--line);display:flex;position:relative}
+.lab .plot::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--muted)}
+.lab .month{flex:1;position:relative;cursor:crosshair}
+.lab .month.january:not(:first-child){box-shadow:inset 1px 0 var(--faint)}
+.lab .month.inspected{background:var(--selected)}
+.lab .month i{position:absolute;left:50%;transform:translateX(-50%);width:78%;max-width:70px;min-height:1px;background:currentColor}
+.lab .month span{position:absolute;top:calc(100% + 7px);font-size:12px;color:var(--muted)}
+.lab .monthly figcaption{margin:36px 0 0 -54px;min-height:20px}
+.lab .interval{max-width:none;border-top:1px solid var(--line);padding-top:12px;font-size:13px}
+.lab .lab-side table{margin:14px 0;font-size:13px}
+.lab .lab-side :is(th,td){padding-block:8px}
+.lab .verdict{font:600 17px/1.3 Georgia,serif;margin:16px 0 0}
+.lab .comparison tbody tr{cursor:pointer}
+.lab .comparison tbody tr:hover{background:var(--hover)}
+.lab .comparison tbody tr.chosen{background:var(--selected);font-weight:600}
+.lab .comparison tbody th{padding-block:0;color:var(--ink)}
+.lab .comparison tbody button{justify-content:flex-start;min-width:68px;padding-left:6px;text-decoration:underline;text-underline-offset:3px}
+.lab .comparison tbody button[aria-pressed=true]{font-weight:700}
+.lab .comparison tbody button:focus-visible{outline-offset:-3px}
+.lab .evidence .exports{padding:12px 0;border-bottom:1px solid var(--ink);font-size:13px}
+.lab .evidence article{padding:12px 0;border-bottom:1px solid var(--faint)}
+.lab .evidence p{margin-bottom:15px}
+.lab .evidence article a{display:block;width:fit-content;margin-top:4px;font-size:15px;overflow-wrap:anywhere}
+.lab .evidence article svg{display:inline-block;color:var(--positive)}
+.lab .loading-study,.lab .empty-study{padding:32px 0;min-height:260px}
+.lab .loading-study{background:repeating-linear-gradient(transparent 0 57px,var(--faint) 57px 58px);padding-top:14px;color:var(--muted)}
+@media(max-width:800px){
+  .lab .periods{margin-bottom:18px}
+  .lab .periods small{flex-basis:100%;padding:6px 0}
+  .lab .periods strong{margin-right:5px}
+  .lab .periods button{min-width:40px;padding-inline:8px}
+  .lab .filters .selectors{gap:12px}
+  .lab .monthly{padding-left:44px}
+  .lab .monthly figcaption{margin-left:-44px}
+  .lab .axis{width:38px;font-size:11px}
+  .lab .comparison .lab-row{gap:4px}
+  .lab .comparison th:first-child{position:sticky;left:0;background:var(--paper);box-shadow:1px 0 var(--line)}
+  .lab .comparison .chosen th:first-child{background:var(--selected)}
+}
+@media(max-width:540px){
+  .lab .lab-title .selectors label{flex:1 1 42%}
+  .lab .lab-title select{font-size:14px;text-overflow:ellipsis}
+  .lab .filters summary{flex-wrap:wrap;gap:5px 8px;display:flex}
+  .lab .filters summary span{order:3;flex-basis:100%;margin:0}
+  .lab .periods strong{font-size:12px}
+  .lab .lab-grid .lab-row{gap:6px}
+  .lab .readings{gap:8px 14px;justify-content:space-between}
+  .lab .periods button{padding-inline:5px}
+  .lab .table-wrap th,.lab .table-wrap td{padding-inline:10px}
+}
+@media(max-width:405px){
+  .lab .periods strong{width:100%;margin-top:6px}
+  .lab .periods{justify-content:space-between}
+  .lab .readings>div:first-child dd{font-size:21px}
+  .lab .readings{gap:7px}
+}

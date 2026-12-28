@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Activity, ArrowUpRight, Download, RefreshCw, Upload } from 'lucide-react';
+import { Dashboard } from './Dashboard';
+import { ArrowUpRight, Download, RefreshCw, Upload } from 'lucide-react';
 import { evaluate, features, hour, instruments, minimum, parseSnapshot, type Prediction, type Snapshot, type Storage } from '@/lib/market-lab/model';
 import { context } from '@/lib/market-lab/context';
 import { Ask } from './Ask';
-import './lab.css';
 
 const date = (t: number) => new Date(t).toISOString().slice(0,16).replace('T',' ');
 const pct = (n?: number | null) => n == null ? '—' : (n > 0 ? '+' : '') + n.toFixed(3) + '%';
@@ -28,12 +28,12 @@ function Chart({ scores }: { scores: Prediction[] }) {
   const y = (n: number) => 85 - 79*n/bound;
   return <>
     <div className="lab-row"><h2>Last {slice.length} scored hours</h2><small><span className="aqua">● Forecast</span>　● Observed</small></div>
-    <svg viewBox="0 0 720 170" role="img" aria-label="Observed returns as bars and forecast returns as dots, centered at zero">
-      {[6,45,85,125,164].map(v => <path key={v} d={'M0 '+v+' H720'} stroke={v===85 ? '#657986' : '#23313c'} />)}
+    <svg className="live-chart" viewBox="0 0 720 170" role="img" aria-label="Observed returns as bars and forecast returns as dots, centered at zero">
+      {[6,45,85,125,164].map(v => <path key={v} d={'M0 '+v+' H720'} stroke={v===85 ? 'var(--muted)' : 'var(--line)'} />)}
       {slice.map((s,i) => <g key={s.t}>
         <title>{date(s.t)} UTC · Forecast {pct(s.model)} · Observed {pct(s.actual)}</title>
-        <path d={'M'+x(i)+' 85 V'+y(s.actual!)} stroke="#8898ac" strokeWidth={Math.min(15,430/slice.length)} />
-        <circle cx={x(i)} cy={y(s.model)} r="2.8" fill="#52e1d0" />
+        <path d={'M'+x(i)+' 85 V'+y(s.actual!)} stroke="var(--muted)" strokeWidth={Math.min(15,430/slice.length)} />
+        <circle cx={x(i)} cy={y(s.model)} r="2.8" fill="var(--positive)" />
       </g>)}
     </svg>
     <div className="lab-row"><small>{date(slice[0].t)}</small><small>±{bound.toFixed(3)}% · UTC</small><small>{date(slice.at(-1)!.t)}</small></div>
@@ -86,29 +86,40 @@ export default function MarketLab() {
   const live = pending && !imported && loadedAt < pending.t+hour && (['BTC','ETH','SOL','BTC-USD','ETH-USD'].includes(symbol)
     || new Date(pending.t).toLocaleString('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}) !== '16');
   const diff = model && priceOnly ? priceOnly.mae - model.mae : null;
-  function reset() {setSnapshot(null);setStorage(null);setError('');setImported(false);refresh(n=>n+1);}
-  return <main className="lab"><div className="lab-wrap">
-    <nav className="lab-row"><Link href="/"><Activity size={20}/> OSIRIS　/　Map</Link><Link href="/worldstate">World-State</Link><Link href="/research" className="aqua">Historical research &amp; cyber reports <ArrowUpRight size={15}/></Link>
-      <small>{imported?'Imported snapshot':loadedAt?'Last read '+date(loadedAt)+' UTC':'Connecting to World-State'}</small></nav>
-    <div className="lab-row lab-title"><div><h1>Market lab</h1><p>Can world events improve a one-hour price forecast?</p></div>
-      <div className="lab-actions">
-        <select aria-label="Instrument" value={symbol} disabled={imported} onChange={e=>{setSymbol(e.target.value);reset();}}>{instruments.map(s=><option key={s}>{s}</option>)}</select>
-        {!imported && <select aria-label="Lookback" value={days} onChange={e=>{setDays(+e.target.value);reset();}}>{[7,30,90,365].map(d=><option key={d} value={d}>{d} days</option>)}</select>}
-        <button onClick={reset}><RefreshCw size={15}/>{imported?'Back to live':'Refresh'}</button>
+  function reset() {setLoadedAt(0);setSnapshot(null);setStorage(null);setError('');setImported(false);refresh(n=>n+1);}
+  return <Dashboard current="Market lab"
+    ask={snapshot && <Ask key={symbol+':'+days+':'+imported+':'+latest?.t} summary={context(snapshot,result,imported)}/>}>
+    <div className="lab-row lab-title">
+      <h1>Hourly market forecasts</h1>
+      <div className="selectors">
+        <label>Instrument<select value={symbol} disabled={imported} onChange={e=>{setSymbol(e.target.value);reset();}}>
+          {instruments.map(s=><option key={s}>{s}</option>)}
+        </select></label>
+        {!imported && <label>Lookback<select value={days} onChange={e=>{setDays(+e.target.value);reset();}}>
+          {[7,30,90,365].map(d=><option key={d} value={d}>{d} days</option>)}
+        </select></label>}
+        <div className="lab-actions">
+          <button onClick={reset}><RefreshCw size={15}/>{imported?'Back to live':'Refresh'}</button>
         <button onClick={()=>file.current?.click()}><Upload size={15}/>Import</button>
         <input ref={file} hidden type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0]; if(f) void openExport(f);e.target.value='';}}/>
         <button disabled={!rows.length} onClick={()=>save(JSON.stringify(snapshot),symbol+'-osiris.json')}><Download size={15}/>Save</button>
+        </div>
       </div>
     </div>
     {error && <p role="alert">{error}</p>}
+    {!snapshot && !error && <p role="status">Reading the latest price observations…</p>}
     {snapshot && <>
-    <div className="lab-stats">
-      <div><small>{symbol} · last close</small><strong>{latest ? latest.price.toLocaleString('en-US',{maximumFractionDigits:5}) : '—'}</strong><p>{latest ? date(latest.t)+' UTC' : 'Waiting for a closed hour'}</p></div>
-      <div><small>Next hour · inferred</small><strong className="aqua">{live ? pct(pending.model):'—'}</strong><p>{live ? 'Until '+date(pending.t+hour)+' UTC' : imported?'Historical replay':'Needs fresh, consecutive data'}</p></div>
-      <div><small>Scored forecasts</small><strong>{scored.length.toLocaleString()}</strong><p>{rows.length} hourly observations</p></div>
-      <div><small>Direction accuracy</small><strong>{model?.direction == null?'—':model.direction.toFixed(1)+'%'}</strong><p>{model?.moving ?? 0} non-flat outcomes</p></div>
-    </div>
-    <div className="lab-grid"><div className="lab-stack">
+      <dl className="lab-stats">
+        <div><dt>{symbol} · last close</dt><dd>{latest ? latest.price.toLocaleString('en-US',{maximumFractionDigits:5}) : '—'}</dd><small>{latest ? date(latest.t)+' UTC' : 'Waiting for a closed hour'}</small></div>
+        <div><dt>Next hour · estimate</dt><dd>{live ? pct(pending.model):'—'}</dd><small>{live ? 'Until '+date(pending.t+hour)+' UTC' : imported?'Historical replay':'Needs fresh, consecutive data'}</small></div>
+        <div><dt>Scored forecasts</dt><dd>{scored.length.toLocaleString()}</dd><small>{rows.length} hourly observations</small></div>
+        <div><dt>Direction accuracy</dt><dd>{model?.direction == null?'—':model.direction.toFixed(1)+'%'}</dd><small>{model?.moving ?? 0} non-flat outcomes</small></div>
+      </dl>
+      <div className="lab-grid">
+        <div>
+      {scored.length>0 && <section className="lab-card"><Chart scores={scored}/>
+        <button className="outlined" onClick={()=>save(['cutoff_utc,close,forecast_pct,price_only_pct,actual_pct',...scored.map(s=>[new Date(s.t).toISOString(),s.price,s.model,s.priceOnly,s.actual].join(','))].join('\n'),symbol+'-scores.csv')}><Download size={15}/>Export scored hours</button>
+      </section>}
       <section className="lab-card">
         <h2>{!model ? 'Collecting training history' : 'Forecast error'}</h2>
         {!model ? <>
@@ -117,31 +128,33 @@ export default function MarketLab() {
           <p>Each example needs four consecutive hourly closes and at least one observed event feed at forecast time. You can also import a previous OSIRIS export.</p>
         </> : <>
           <p>{diff === 0 ? 'Equal mean absolute error to price alone.' : 'World-State has '+Math.abs(diff!).toFixed(4)+' percentage points '+(diff!>0?'less':'more')+' mean absolute error than price alone.'} {scored.length<100 && 'Small sample. Treat this as preliminary.'}</p>
-          <table><thead><tr><th>Model</th><th>MAE</th><th>RMSE</th><th>Direction</th></tr></thead>
-          <tbody>{[model,priceOnly!,flat!].map((m,i)=><tr key={i}><td>{['Price + World-State','Price only','No change'][i]}</td><td>{m.mae.toFixed(4)}</td><td>{m.rmse.toFixed(4)}</td><td>{m.direction==null?'—':m.direction.toFixed(1)+'%'}</td></tr>)}</tbody></table>
+          <div className="table-wrap"><table><thead><tr><th>Model</th><th>MAE</th><th>RMSE</th><th>Direction</th></tr></thead>
+          <tbody>{[model,priceOnly!,flat!].map((m,i)=><tr key={i}><td>{['Price + World-State','Price only','No change'][i]}</td><td>{m.mae.toFixed(4)}</td><td>{m.rmse.toFixed(4)}</td><td>{m.direction==null?'—':m.direction.toFixed(1)+'%'}</td></tr>)}</tbody></table></div>
           <p>Lower errors are better. Both error measures use percentage points of return.</p>
         </>}
         <details><summary>How this test works</summary><p>At each UTC hour, we predict the next return from the previous two returns. World-State adds log counts of new records first collected in that hour. A missing count uses the training mean. Each ridge regression fits only the previous 48–720 resolved examples. No gaps are bridged.</p>
           <p>Closes are recent collected quotes. Equities and futures use weekday US daytime hours only. Delayed prices, holidays and contract rolls can distort results. These are replays without fees, spreads or execution. They do not establish profitability or causation.</p></details>
       </section>
-      {scored.length>0 && <section className="lab-card"><Chart scores={scored}/>
-        <button onClick={()=>save(['cutoff_utc,close,forecast_pct,price_only_pct,actual_pct',...scored.map(s=>[new Date(s.t).toISOString(),s.price,s.model,s.priceOnly,s.actual].join(','))].join('\n'),symbol+'-scores.csv')}><Download size={15}/>Export scored hours</button>
-      </section>}
-      <section className="lab-card"><h2>Signals available at each cutoff</h2><p>New records in the latest closed price hour. A dash means no reading.</p>
-        <table><thead><tr><th>Signal</th><th>New</th><th>Hours covered</th></tr></thead><tbody>
+        </div>
+        <div className="lab-side">
+      <section className="lab-card"><h2>Signals at each cutoff</h2><p>New records in the latest closed price hour. A dash means no reading.</p>
+        <div className="table-wrap"><table><thead><tr><th>Signal</th><th>New</th><th>Hours covered</th></tr></thead><tbody>
           {features.map(k=><tr key={k}><td>{labels[k]}</td><td>{latest?.[k]??'—'}</td><td>{rows.filter(r=>r[k]!==null).length} / {rows.length}</td></tr>)}
-        </tbody></table></section>
-    </div><div className="lab-stack">
-      <Ask key={symbol+':'+days+':'+imported+':'+latest?.t} summary={context(snapshot,result,imported)}/>
+        </tbody></table></div></section>
       {storage && <section className="lab-card"><h2>Storage &amp; collection</h2>
         <p>Last successful price feed<br/>{storage.lastFeed ? date(Date.parse(storage.lastFeed))+' UTC' : 'No successful run yet'}</p>
         <div className="lab-row">PostgreSQL <b>{bytes(storage.databaseBytes)}</b></div>
         <div className="lab-row">Archive logged <b>{bytes(storage.archiveBytes)}</b></div>
         <div className="lab-row">Archived in 24h <b>{bytes(storage.archiveDay)}</b></div>
         <p>Archive totals use collector write logs. Filesystem overhead and backups are excluded.</p>
-        <Link href="/worldstate">Inspect collector health <ArrowUpRight size={15}/></Link>
+        <Link href="/worldstate" className="storage-link">Inspect collector health <ArrowUpRight size={15}/></Link>
       </section>}
-    </div></div>
+        </div>
+      </div>
+      <footer className="lab-row ruled">
+        <small>{imported?'Imported snapshot · stays in this tab':'Last read '+date(loadedAt)+' UTC · Refreshes every five minutes'}</small>
+        <Link href="/research" className="storage-link">Study historical reports <ArrowUpRight size={15}/></Link>
+      </footer>
     </>}
-  </div></main>;
+  </Dashboard>;
 }
