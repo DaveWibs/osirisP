@@ -660,9 +660,9 @@ describe('WorldStateService', () => {
     expect(response.generatedAt).toBe('2026-07-17T02:00:00.000Z');
     expect(response.status).toBe('ready');
     expect(response.summary).toMatchObject({
-      expectedMigrations: 28,
-      migrationsApplied: 28,
-      latestMigration: '0028_market_quote_times',
+      expectedMigrations: 29,
+      migrationsApplied: 29,
+      latestMigration: '0029_research_archive',
       sources: 24,
       activeSources: 24,
       runs: 12,
@@ -726,7 +726,7 @@ describe('WorldStateService', () => {
     const migrationsCheck = response.checks.find((check) => check.id === 'migrations');
     expect(migrationsCheck?.status).toBe('not_ready');
     expect(migrationsCheck?.remediation.join('\n')).toContain('docker compose -f docker-compose.yml -f docker-compose.worldstate.yml run --rm migrate');
-    expect(migrationsCheck?.remediation.join('\n')).toContain('0028_market_quote_times');
+    expect(migrationsCheck?.remediation.join('\n')).toContain('0029_research_archive');
   });
 
   it('returns archive remediation when raw observations are missing archive paths', async () => {
@@ -1589,8 +1589,8 @@ describe('collector diagnostics sanitisation', () => {
 
 function readinessRow(overrides: Partial<QueryResultRow> = {}): QueryResultRow {
   return {
-    migrations_applied: 28,
-    latest_migration: '0028_market_quote_times',
+    migrations_applied: 29,
+    latest_migration: '0029_research_archive',
     latest_migration_applied_at: '2026-07-16T00:00:00Z',
     sources: 24,
     active_sources: 24,
